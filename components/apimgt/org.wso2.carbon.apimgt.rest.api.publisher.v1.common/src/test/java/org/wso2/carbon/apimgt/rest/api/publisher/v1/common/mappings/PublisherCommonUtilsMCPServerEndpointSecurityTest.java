@@ -481,11 +481,17 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
         JSONObject oldEndpointConfig = (JSONObject) new JSONParser().parse(originalAPI.getEndpointConfig());
         Class<?> providerClass = Class.forName("org.wso2.carbon.apimgt.impl.APIProviderImpl");
         Object provider = Whitebox.newInstance(providerClass);
+        Map endpointSecurity = (Map) updatedEndpointConfig.get(APIConstants.ENDPOINT_SECURITY);
+        Map stage = (Map) endpointSecurity.get(environment);
+        stage.put(APIConstants.OAuthConstants.ENDPOINT_SECURITY_TYPE,
+                APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH);
+        Map oldEndpointSecurity = (Map) oldEndpointConfig.get(APIConstants.ENDPOINT_SECURITY);
+        Map oldStage = (Map) oldEndpointSecurity.get(environment);
+        oldStage.put(APIConstants.OAuthConstants.ENDPOINT_SECURITY_TYPE,
+                APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH);
 
         Whitebox.invokeMethod(provider, "updateEndpointSecurity", updatedEndpointConfig, oldEndpointConfig);
 
-        Map endpointSecurity = (Map) updatedEndpointConfig.get(APIConstants.ENDPOINT_SECURITY);
-        Map stage = (Map) endpointSecurity.get(environment);
         Assert.assertEquals(expectedClientSecret,
                 stage.get(APIConstants.OAuthConstants.OAUTH_CLIENT_SECRET));
         JSONObject customParameters = getSerializedCustomParameters(stage);
