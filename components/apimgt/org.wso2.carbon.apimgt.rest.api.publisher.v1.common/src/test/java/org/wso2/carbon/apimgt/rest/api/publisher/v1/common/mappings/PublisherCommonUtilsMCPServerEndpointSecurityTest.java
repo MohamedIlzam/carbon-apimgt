@@ -33,8 +33,8 @@ import org.wso2.carbon.apimgt.api.APIManagementException;
 import org.wso2.carbon.apimgt.api.APIProvider;
 import org.wso2.carbon.apimgt.api.model.API;
 import org.wso2.carbon.apimgt.api.model.APIIdentifier;
-import org.wso2.carbon.apimgt.impl.APIProviderImpl;
 import org.wso2.carbon.apimgt.impl.APIConstants;
+import org.wso2.carbon.apimgt.impl.APIProviderImpl;
 import org.wso2.carbon.apimgt.impl.utils.APIUtil;
 import org.wso2.carbon.apimgt.rest.api.common.RestApiCommonUtil;
 import org.wso2.carbon.apimgt.rest.api.publisher.v1.dto.MCPServerDTO;
@@ -137,6 +137,8 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
                 endpointSecurityStage("cipher-sandbox-secret", "cipher-sandbox-parameter")));
         Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText(ArgumentMatchers.anyString()))
                 .thenReturn(true);
+        Mockito.when(cryptoUtil.base64DecodeAndDecrypt(ArgumentMatchers.anyString()))
+                .thenReturn("decrypted-value".getBytes(StandardCharsets.UTF_8));
         AtomicReference<MCPServerDTO> mappedDTO = stopAfterMappingAndCaptureDTO();
 
         assertMappingStop(() -> PublisherCommonUtils.prepareForUpdateApi(
@@ -150,6 +152,8 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
                 "cipher-sandbox-secret", "cipher-sandbox-parameter");
         Mockito.verify(cryptoUtil, Mockito.times(4))
                 .base64DecodeAndIsSelfContainedCipherText(ArgumentMatchers.anyString());
+        Mockito.verify(cryptoUtil, Mockito.times(4))
+                .base64DecodeAndDecrypt(ArgumentMatchers.anyString());
         Mockito.verify(cryptoUtil, Mockito.never())
                 .encryptAndBase64Encode(ArgumentMatchers.any(byte[].class));
     }
@@ -204,6 +208,29 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
         } catch (APIManagementException e) {
             Assert.assertEquals(902000, e.getErrorHandler().getErrorCode());
             Assert.assertFalse(e.getMessage().contains("unclassifiable-secret"));
+        }
+        Mockito.verify(cryptoUtil, Mockito.never())
+                .encryptAndBase64Encode(ArgumentMatchers.any(byte[].class));
+    }
+
+    @Test
+    public void testBlankUpdateRejectsStructurallyValidButUndecryptableStoredSecret() throws Exception {
+        MCPServerDTO dto = createMCPServerDTO();
+        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", ""), null));
+        API originalAPI = createOriginalAPI(endpointConfig(
+                endpointSecurityStage("undecryptable-secret", "undecryptable-parameter"), null));
+        Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText("undecryptable-secret"))
+                .thenReturn(true);
+        Mockito.when(cryptoUtil.base64DecodeAndDecrypt("undecryptable-secret"))
+                .thenThrow(new CryptoException("decryption failed"));
+        stopAfterMappingAndCaptureDTO();
+
+        try {
+            PublisherCommonUtils.prepareForUpdateApi(originalAPI, dto, apiProvider, TOKEN_SCOPES);
+            Assert.fail("Expected undecryptable stored credentials to be rejected");
+        } catch (APIManagementException e) {
+            Assert.assertEquals(902000, e.getErrorHandler().getErrorCode());
+            Assert.assertFalse(e.getMessage().contains("undecryptable-secret"));
         }
         Mockito.verify(cryptoUtil, Mockito.never())
                 .encryptAndBase64Encode(ArgumentMatchers.any(byte[].class));
