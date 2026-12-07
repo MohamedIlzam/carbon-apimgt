@@ -34,7 +34,6 @@ import org.wso2.carbon.apimgt.api.APIProvider;
 import org.wso2.carbon.apimgt.api.model.API;
 import org.wso2.carbon.apimgt.api.model.APIIdentifier;
 import org.wso2.carbon.apimgt.impl.APIConstants;
-import org.wso2.carbon.apimgt.impl.APIProviderImpl;
 import org.wso2.carbon.apimgt.impl.utils.APIUtil;
 import org.wso2.carbon.apimgt.rest.api.common.RestApiCommonUtil;
 import org.wso2.carbon.apimgt.rest.api.publisher.v1.dto.MCPServerDTO;
@@ -420,7 +419,8 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
         JSONObject updatedEndpointConfig = (JSONObject) new JSONParser().parse(
                 JSONObject.toJSONString((Map) dto.getEndpointConfig()));
         JSONObject oldEndpointConfig = (JSONObject) new JSONParser().parse(originalAPI.getEndpointConfig());
-        APIProviderImpl provider = Whitebox.newInstance(APIProviderImpl.class);
+        Class<?> providerClass = Class.forName("org.wso2.carbon.apimgt.impl.APIProviderImpl");
+        Object provider = Whitebox.newInstance(providerClass);
 
         Whitebox.invokeMethod(provider, "updateEndpointSecurity", updatedEndpointConfig, oldEndpointConfig);
 
