@@ -2260,8 +2260,6 @@ public class PublisherCommonUtils {
             return storedValue;
         }
         try {
-            // Classify the value first, then verify decryption for both self-contained and legacy ciphertext formats.
-            cryptoUtil.base64DecodeAndIsSelfContainedCipherText(storedValue);
             cryptoUtil.base64DecodeAndDecrypt(storedValue);
             return storedValue;
         } catch (CryptoException e) {
