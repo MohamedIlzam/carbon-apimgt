@@ -489,6 +489,12 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
         Map oldStage = (Map) oldEndpointSecurity.get(environment);
         oldStage.put(APIConstants.OAuthConstants.ENDPOINT_SECURITY_TYPE,
                 APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH);
+        Assert.assertEquals(expectedClientSecret,
+                oldStage.get(APIConstants.OAuthConstants.OAUTH_CLIENT_SECRET));
+        JSONObject oldCustomParameters = getSerializedCustomParameters(oldStage);
+        Map oldCustomParameter = (Map) oldCustomParameters.get("token");
+        Assert.assertEquals(expectedCustomParameterValue,
+                oldCustomParameter.get(APIConstants.OAuthConstants.CUSTOM_PARAMETERS_VALUE));
 
         Whitebox.invokeMethod(provider, "updateEndpointSecurity", updatedEndpointConfig, oldEndpointConfig);
 
