@@ -405,6 +405,7 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
 
     private static Map<String, Object> endpointSecurityStage(String clientSecret, Object customParameters) {
         Map<String, Object> endpointSecurity = new LinkedHashMap<>();
+        endpointSecurity.put(APIConstants.OAuthConstants.ENDPOINT_SECURITY_ENABLED, true);
         endpointSecurity.put(APIConstants.OAuthConstants.ENDPOINT_SECURITY_TYPE,
                 APIConstants.OAuthConstants.OAUTH);
         endpointSecurity.put(APIConstants.OAuthConstants.OAUTH_CLIENT_ID, "client-id");
