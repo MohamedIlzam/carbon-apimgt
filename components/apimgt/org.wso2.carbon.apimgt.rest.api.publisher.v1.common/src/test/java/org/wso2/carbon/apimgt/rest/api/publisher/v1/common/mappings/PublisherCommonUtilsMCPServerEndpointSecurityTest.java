@@ -100,12 +100,16 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
     }
 
     @Test
-    public void testUpdateEncryptsLegacyPlaintextSecretsWhenNewValuesAreBlank() throws Exception {
+    public void testUpdatePreservesLegacyCiphertextWhenNewValuesAreBlank() throws Exception {
         MCPServerDTO dto = createMCPServerDTO();
         dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", ""), endpointSecurityStage("", "")));
         API originalAPI = createOriginalAPI(endpointConfig(
-                endpointSecurityStage("legacy-production-secret", "legacy-production-parameter"),
-                endpointSecurityStage("legacy-sandbox-secret", "legacy-sandbox-parameter")));
+                endpointSecurityStage("legacy-cipher-production-secret", "legacy-cipher-production-parameter"),
+                endpointSecurityStage("legacy-cipher-sandbox-secret", "legacy-cipher-sandbox-parameter")));
+        Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText(ArgumentMatchers.anyString()))
+                .thenReturn(false);
+        Mockito.when(cryptoUtil.base64DecodeAndDecrypt(ArgumentMatchers.anyString()))
+                .thenReturn("decrypted-value".getBytes(StandardCharsets.UTF_8));
         AtomicReference<MCPServerDTO> mappedDTO = stopAfterMappingAndCaptureDTO();
 
         assertMappingStop(() -> PublisherCommonUtils.prepareForUpdateApi(
@@ -113,17 +117,71 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
 
         assertNormalizedAndEncrypted(mappedDTO.get(),
                 APIConstants.OAuthConstants.ENDPOINT_SECURITY_PRODUCTION,
-                "encrypted-legacy-production-secret", "encrypted-legacy-production-parameter");
+                "legacy-cipher-production-secret", "legacy-cipher-production-parameter");
         assertNormalizedAndEncrypted(mappedDTO.get(),
                 APIConstants.OAuthConstants.ENDPOINT_SECURITY_SANDBOX,
-                "encrypted-legacy-sandbox-secret", "encrypted-legacy-sandbox-parameter");
+                "legacy-cipher-sandbox-secret", "legacy-cipher-sandbox-parameter");
         assertOriginalEndpointSecurity(originalAPI, APIConstants.OAuthConstants.ENDPOINT_SECURITY_PRODUCTION,
-                "encrypted-legacy-production-secret", "encrypted-legacy-production-parameter");
+                "legacy-cipher-production-secret", "legacy-cipher-production-parameter");
         assertOriginalEndpointSecurity(originalAPI, APIConstants.OAuthConstants.ENDPOINT_SECURITY_SANDBOX,
-                "encrypted-legacy-sandbox-secret", "encrypted-legacy-sandbox-parameter");
+                "legacy-cipher-sandbox-secret", "legacy-cipher-sandbox-parameter");
+        assertProviderPreservesPreparedCredentials(mappedDTO.get(), originalAPI,
+                APIConstants.OAuthConstants.ENDPOINT_SECURITY_PRODUCTION,
+                "legacy-cipher-production-secret", "legacy-cipher-production-parameter");
+        assertProviderPreservesPreparedCredentials(mappedDTO.get(), originalAPI,
+                APIConstants.OAuthConstants.ENDPOINT_SECURITY_SANDBOX,
+                "legacy-cipher-sandbox-secret", "legacy-cipher-sandbox-parameter");
         Mockito.verify(cryptoUtil, Mockito.times(4))
                 .base64DecodeAndIsSelfContainedCipherText(ArgumentMatchers.anyString());
         Mockito.verify(cryptoUtil, Mockito.times(4))
+                .base64DecodeAndDecrypt(ArgumentMatchers.anyString());
+        Mockito.verify(cryptoUtil, Mockito.never())
+                .encryptAndBase64Encode(ArgumentMatchers.any(byte[].class));
+    }
+
+    @Test
+    public void testBlankUpdateRejectsLegacyPlaintextClientSecret() throws Exception {
+        MCPServerDTO dto = createMCPServerDTO();
+        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", new LinkedHashMap<>()), null));
+        API originalAPI = createOriginalAPI(endpointConfig(
+                endpointSecurityStage("legacy-plaintext-secret", new LinkedHashMap<>()), null));
+        Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText("legacy-plaintext-secret"))
+                .thenReturn(false);
+        Mockito.when(cryptoUtil.base64DecodeAndDecrypt("legacy-plaintext-secret"))
+                .thenThrow(new CryptoException("decryption failed"));
+        stopAfterMappingAndCaptureDTO();
+
+        try {
+            PublisherCommonUtils.prepareForUpdateApi(originalAPI, dto, apiProvider, TOKEN_SCOPES);
+            Assert.fail("Expected legacy plaintext credentials to require explicit replacement");
+        } catch (APIManagementException e) {
+            Assert.assertEquals(902000, e.getErrorHandler().getErrorCode());
+            Assert.assertFalse(e.getMessage().contains("legacy-plaintext-secret"));
+        }
+        Mockito.verify(cryptoUtil, Mockito.never())
+                .encryptAndBase64Encode(ArgumentMatchers.any(byte[].class));
+    }
+
+    @Test
+    public void testBlankUpdateRejectsLegacyPlaintextCustomParameter() throws Exception {
+        MCPServerDTO dto = createMCPServerDTO();
+        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", ""), null));
+        API originalAPI = createOriginalAPI(endpointConfig(
+                endpointSecurityStage("stored-secret", "legacy-plaintext-parameter"), null));
+        Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText("legacy-plaintext-parameter"))
+                .thenReturn(false);
+        Mockito.when(cryptoUtil.base64DecodeAndDecrypt("legacy-plaintext-parameter"))
+                .thenThrow(new CryptoException("decryption failed"));
+        stopAfterMappingAndCaptureDTO();
+
+        try {
+            PublisherCommonUtils.prepareForUpdateApi(originalAPI, dto, apiProvider, TOKEN_SCOPES);
+            Assert.fail("Expected legacy plaintext custom parameters to require explicit replacement");
+        } catch (APIManagementException e) {
+            Assert.assertEquals(902000, e.getErrorHandler().getErrorCode());
+            Assert.assertFalse(e.getMessage().contains("legacy-plaintext-parameter"));
+        }
+        Mockito.verify(cryptoUtil, Mockito.never())
                 .encryptAndBase64Encode(ArgumentMatchers.any(byte[].class));
     }
 
@@ -194,9 +252,9 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
     @Test
     public void testBlankUpdateRejectsUnclassifiableStoredSecret() throws Exception {
         MCPServerDTO dto = createMCPServerDTO();
-        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", ""), null));
+        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", new LinkedHashMap<>()), null));
         API originalAPI = createOriginalAPI(endpointConfig(
-                endpointSecurityStage("unclassifiable-secret", "unclassifiable-parameter"), null));
+                endpointSecurityStage("unclassifiable-secret", new LinkedHashMap<>()), null));
         Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText("unclassifiable-secret"))
                 .thenThrow(new CryptoException("classification failed"));
         stopAfterMappingAndCaptureDTO();
@@ -215,9 +273,9 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
     @Test
     public void testBlankUpdateRejectsStructurallyValidButUndecryptableStoredSecret() throws Exception {
         MCPServerDTO dto = createMCPServerDTO();
-        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", ""), null));
+        dto.setEndpointConfig(endpointConfig(endpointSecurityStage("", new LinkedHashMap<>()), null));
         API originalAPI = createOriginalAPI(endpointConfig(
-                endpointSecurityStage("undecryptable-secret", "undecryptable-parameter"), null));
+                endpointSecurityStage("undecryptable-secret", new LinkedHashMap<>()), null));
         Mockito.when(cryptoUtil.base64DecodeAndIsSelfContainedCipherText("undecryptable-secret"))
                 .thenReturn(true);
         Mockito.when(cryptoUtil.base64DecodeAndDecrypt("undecryptable-secret"))
@@ -240,7 +298,8 @@ public class PublisherCommonUtilsMCPServerEndpointSecurityTest {
         MCPServerDTO dto = createMCPServerDTO();
         Map<String, Object> customParameters = customParameters("plain-custom-parameter");
         dto.setEndpointConfig(endpointConfig(
-                endpointSecurityStage("plain-client-secret", JSONObject.toJSONString(customParameters)), null));
+                endpointSecurityStage("plain-client-secret", (Object) JSONObject.toJSONString(customParameters)),
+                null));
         AtomicReference<MCPServerDTO> mappedDTO = stopAfterMappingAndCaptureDTO();
 
         assertMappingStop(() -> PublisherCommonUtils.prepareForUpdateApi(
