@@ -1765,7 +1765,8 @@ public class PublisherCommonUtils {
 
                     if (APIConstants.OAuthConstants.OAUTH.equals(productionEndpointType) ||
                             (validateMCPServerStoredSecrets &&
-                                    APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH.equalsIgnoreCase(productionEndpointType))) {
+                                    APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH.equalsIgnoreCase(
+                                            productionEndpointType))) {
                         if (endpointSecurityProduction.get(APIConstants.OAuthConstants.OAUTH_CLIENT_SECRET) != null
                                 && StringUtils.isNotBlank(
                                 endpointSecurityProduction.get(APIConstants.OAuthConstants.OAUTH_CLIENT_SECRET)
@@ -1837,7 +1838,8 @@ public class PublisherCommonUtils {
 
                     if (APIConstants.OAuthConstants.OAUTH.equals(sandboxEndpointType) ||
                             (validateMCPServerStoredSecrets &&
-                                    APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH.equalsIgnoreCase(sandboxEndpointType))) {
+                                    APIConstants.ENDPOINT_SECURITY_TYPE_OAUTH.equalsIgnoreCase(
+                                            sandboxEndpointType))) {
                         if (endpointSecuritySandbox.get(APIConstants.OAuthConstants.OAUTH_CLIENT_SECRET) != null
                                 && StringUtils.isNotBlank(
                                 endpointSecuritySandbox.get(APIConstants.OAuthConstants.OAUTH_CLIENT_SECRET)
